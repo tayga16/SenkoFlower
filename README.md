@@ -1,5 +1,3 @@
-# Project: Senko Flower
-
 <p align="center">
   <img src="docs/senko-flower-banner.svg" alt="Project: Senko Flower">
 </p>
