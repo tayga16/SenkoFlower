@@ -21,3 +21,7 @@
 ```
 
 Для сборки дистрибутива выполните `.\gradlew.bat createDistributable`. Gradle сохранит его в `build/compose/binaries/main/app/`.
+
+## Участники
+
+- **Codex (OpenAI)** — помогал разрабатывать и тестировать плеер.
