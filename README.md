@@ -1,5 +1,9 @@
 # Project: Senko Flower
 
+<p align="center">
+  <img src="docs/senko-flower-banner.svg" alt="Project: Senko Flower">
+</p>
+
 Настольный плеер Звука для Windows. В карточке исполнителя можно открыть популярные треки, посмотреть дискографию и включить трек из любого доступного релиза.
 
 ## Установка и вход

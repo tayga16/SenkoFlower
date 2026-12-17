@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title">
+<title id="title">Project: Senko Flower</title>
+<rect width="1200" height="320" rx="48" fill="#ffffff"/>
+<g transform="translate(48 40) scale(.2)"><circle cx="600" cy="600" r="590" fill="#000"/>
+
+  <g transform="translate(120 77) scale(.8)">
+    <g fill="#e8112d">
+      <path d="M537 751 C528 839 513 1034 530 1134
+               L503 1203 Q498 1216 511 1214 L588 1200 Q601 1197 593 1187
+               L548 1130 C531 1033 545 850 556 752 Z"/>
+      <path d="M640 750 C649 862 671 976 704 1080
+               L689 1152 Q686 1165 698 1162 L772 1139 Q784 1135 776 1126
+               L721 1075 C689 969 667 858 657 749 Z"/>
+    </g>
+
+    <path fill="#fafafa" d="M597 496
+             C584 574 509 623 455 715 Q446 729 462 736
+             C504 752 543 767 585 796 Q597 805 610 796
+             C651 767 692 752 734 736 Q750 729 741 715
+             C687 623 612 574 599 496 Z"/>
+
+    <g fill="#e8112d">
+      <path d="M548 330 C508 287 478 227 478 175
+               C478 120 510 93 598 93
+               C686 93 718 120 718 175
+               C718 227 688 287 648 330 Z"/>
+      <path id="upper-petal" d="M541 317
+               C499 276 442 237 392 225
+               C360 217 345 231 330 256
+               C312 286 294 322 288 354
+               C279 389 301 408 337 422
+               C388 441 447 438 505 425 L559 371 Z"/>
+      <use xlink:href="#upper-petal" transform="translate(1196 0) scale(-1 1)"/>
+      <path id="lower-petal" d="M510 421
+               C453 439 383 491 357 537
+               C347 554 354 566 367 581
+               C394 611 432 641 468 657
+               C492 668 507 659 528 643
+               C561 616 584 567 594 498 L556 438 Z"/>
+      <use xlink:href="#lower-petal" transform="translate(1196 0) scale(-1 1)"/>
+    </g>
+
+    <ellipse cx="598" cy="403" rx="117" ry="115" fill="#fafafa"/>
+  </g>
+</g>
+<path d="M328 70 V250" stroke="#e8112d" stroke-width="3"/>
+<text x="370" y="145" font-family="Arial, Helvetica, sans-serif" font-size="64" font-weight="700" fill="#171717">Project: <tspan fill="#e8112d">Senko Flower</tspan></text>
+<text x="370" y="207" font-family="Arial, Helvetica, sans-serif" font-size="32" font-weight="400" fill="#545454">Плеер на основе СберЗвука</text>
+</svg>
