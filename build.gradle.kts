@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "app.zvuk"
-version = "0.1.0"
+version = "0.1.1"
 
 dependencies {
     implementation(compose.desktop.currentOs)
@@ -44,7 +44,7 @@ compose.desktop {
         nativeDistributions {
             packageName = "Project Senko Flower"
             description = "Project: Senko Flower"
-            packageVersion = "0.1.0"
+            packageVersion = project.version.toString()
             windows {
                 iconFile.set(project.file("src/main/resources/senko-flower.ico"))
             }
