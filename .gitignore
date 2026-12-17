@@ -1,0 +1,13 @@
+.gradle/
+build/
+.idea/
+*.iml
+.tools/
+.capture/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+tools/*.jsonl
+tools/*.log
+.kotlin/
