@@ -22,6 +22,10 @@
 
 Для сборки дистрибутива выполните `.\gradlew.bat createDistributable`. Gradle сохранит его в `build/compose/binaries/main/app/`.
 
+## Версия для iOS 5–7
+
+В каталоге [ios5](ios5) лежит нативный плеер превью и гостевой клиент Звука на Objective-C. Там же описана сборка для ARMv7.
+
 ## Участники
 
 - [**Codex (OpenAI)**](https://github.com/codex) — помогал разрабатывать и тестировать плеер.
