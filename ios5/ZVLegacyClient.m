@@ -26,6 +26,36 @@ static NSString *ZVUUID(void) {
     return [value lowercaseString];
 }
 
+#if ZV_NETWORK_DIAGNOSTICS
+static NSString *ZVResponseID(NSHTTPURLResponse *response, NSData *data) {
+    if ([response statusCode] == 418 && [[response MIMEType] isEqualToString:@"text/html"] &&
+        [data length] > 0) {
+        NSData *prefix = [data subdataWithRange:NSMakeRange(0, MIN([data length], 65536))];
+        // The report ID uses ASCII. Latin-1 also tolerates a truncated UTF-8 body.
+        NSString *html = [[NSString alloc] initWithData:prefix encoding:NSISOLatin1StringEncoding];
+        NSRegularExpression *pattern = [NSRegularExpression
+            regularExpressionWithPattern:@"\\bID:[ \\t]*([A-Za-z0-9_-]{4,80})(?=[ \\t\\r\\n<]|$)"
+            options:0 error:NULL];
+        NSTextCheckingResult *match = [pattern firstMatchInString:html options:0
+                                                            range:NSMakeRange(0, [html length])];
+        if (match) return [html substringWithRange:[match rangeAtIndex:1]];
+    }
+    NSDictionary *headers = [response allHeaderFields];
+    NSCharacterSet *invalid = [[NSCharacterSet characterSetWithCharactersInString:
+        @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"] invertedSet];
+    for (NSString *key in headers) {
+        NSString *name = [key lowercaseString];
+        if (![name isEqualToString:@"x-request-id"] &&
+            ![name isEqualToString:@"x-correlation-id"] &&
+            ![name isEqualToString:@"cf-ray"]) continue;
+        id value = [headers objectForKey:key];
+        if ([value isKindOfClass:[NSString class]] && [value length] > 0 && [value length] <= 80 &&
+            [value rangeOfCharacterFromSet:invalid].location == NSNotFound) return value;
+    }
+    return nil;
+}
+#endif
+
 @implementation ZVLegacyClient {
     NSDictionary *_operations;
     NSString *_deviceID;
@@ -101,6 +131,17 @@ static NSString *ZVUUID(void) {
 
     NSURLResponse *response = nil;
     NSData *data = [NSURLConnection sendSynchronousRequest:request returningResponse:&response error:error];
+#if ZV_NETWORK_DIAGNOSTICS
+    NSString *responseID = nil;
+    if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
+        NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
+        responseID = ZVResponseID(http, data);
+        NSLog(@"[SenkoNetwork] %@ => host=%@ HTTP=%ld response_id=%@", address,
+              [[http URL] host], (long)[http statusCode], responseID ?: @"-");
+    } else if (*error) {
+        NSLog(@"[SenkoNetwork] %@ => %@ %ld", address, (*error).domain, (long)(*error).code);
+    }
+#endif
     if (!data) return nil;
     if (![response isKindOfClass:[NSHTTPURLResponse class]]) {
         *error = ZVError(3, @"Звук вернул неожиданный ответ.");
@@ -108,8 +149,17 @@ static NSString *ZVUUID(void) {
     }
     NSInteger status = [(NSHTTPURLResponse *)response statusCode];
     if (status < 200 || status >= 300) {
+#if ZV_NETWORK_DIAGNOSTICS
+        NSString *phase = graphQL ? @"Запрос к каталогу" : @"Гостевая сессия";
+        NSString *message = [NSString stringWithFormat:@"%@ · HTTP %ld (%@)",
+                             phase, (long)status, [[response URL] host]];
+        if (responseID) {
+            message = [message stringByAppendingFormat:@"\nКод отчёта %@", responseID];
+        }
+#else
         NSString *message = status == 418 ? @"Звук отклонил запрос клиента (HTTP 418)." :
             [NSString stringWithFormat:@"Звук вернул HTTP %ld.", (long)status];
+#endif
         *error = ZVError(status, message);
         return nil;
     }
