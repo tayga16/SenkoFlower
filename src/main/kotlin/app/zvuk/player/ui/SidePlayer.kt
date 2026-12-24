@@ -43,9 +43,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,7 +80,6 @@ fun SidePlayer(
 ) {
     val track = player.current
     val hasRealTrack = !track.id.startsWith("demo-") && !track.id.startsWith("placeholder")
-    val progress = (player.positionMs.toFloat() / player.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
 
     Surface(
         modifier = modifier.fillMaxHeight().width(352.dp),
@@ -341,19 +338,13 @@ fun SidePlayer(
 
 @Composable
 private fun Timeline(player: PlayerController) {
-    var dragging by remember { mutableStateOf(false) }
-    var value by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(player.positionMs, player.index, dragging) {
-        if (!dragging) {
-            value = (player.positionMs.toFloat() / player.durationMs.coerceAtLeast(1L))
-                .coerceIn(0f, 1f)
-        }
-    }
+    var dragValue by remember(player.current.id) { mutableStateOf<Float?>(null) }
+    val value = dragValue ?: (player.positionMs.toFloat() / player.durationMs.coerceAtLeast(1L))
+        .coerceIn(0f, 1f)
 
     Column {
         LinearProgressIndicator(
-            progress = { if (dragging) value else (player.positionMs.toFloat() / player.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f) },
+            progress = { value },
             modifier = Modifier.fillMaxWidth().height(3.dp),
             color = MaterialTheme.colorScheme.primary,
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
@@ -362,13 +353,10 @@ private fun Timeline(player: PlayerController) {
         Slider(
             value = value,
             enabled = player.canSeek,
-            onValueChange = {
-                dragging = true
-                value = it
-            },
+            onValueChange = { dragValue = it },
             onValueChangeFinished = {
-                player.seekTo((value * player.durationMs).toLong())
-                dragging = false
+                dragValue?.let { player.seekTo((it * player.durationMs).toLong()) }
+                dragValue = null
             },
             modifier = Modifier.fillMaxWidth(),
         )

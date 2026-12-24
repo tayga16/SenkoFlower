@@ -46,9 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -361,26 +359,17 @@ private fun BackgroundStage(
 
 @Composable
 private fun FullscreenTimeline(player: PlayerController) {
-    var dragging by remember { mutableStateOf(false) }
-    var value by remember { mutableFloatStateOf(0f) }
-
-    LaunchedEffect(player.positionMs, player.index, dragging) {
-        if (!dragging) {
-            value = (player.positionMs.toFloat() / player.durationMs.coerceAtLeast(1L))
-                .coerceIn(0f, 1f)
-        }
-    }
+    var dragValue by remember(player.current.id) { mutableStateOf<Float?>(null) }
+    val value = dragValue ?: (player.positionMs.toFloat() / player.durationMs.coerceAtLeast(1L))
+        .coerceIn(0f, 1f)
 
     Slider(
         value = value,
         enabled = player.canSeek,
-        onValueChange = {
-            dragging = true
-            value = it
-        },
+        onValueChange = { dragValue = it },
         onValueChangeFinished = {
-            player.seekTo((value * player.durationMs).toLong())
-            dragging = false
+            dragValue?.let { player.seekTo((it * player.durationMs).toLong()) }
+            dragValue = null
         },
         modifier = Modifier.fillMaxWidth(),
         colors = SliderDefaults.colors(

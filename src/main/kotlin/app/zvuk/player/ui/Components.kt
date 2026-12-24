@@ -27,7 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -45,6 +45,11 @@ import androidx.compose.ui.unit.sp
 import app.zvuk.player.model.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.jetbrains.skia.FilterTileMode
+import org.jetbrains.skia.ImageFilter
+import org.jetbrains.skia.Paint
+import org.jetbrains.skia.Rect
+import org.jetbrains.skia.Surface as SkiaSurface
 import org.jetbrains.skia.Image as SkiaImage
 import java.io.File
 import java.net.HttpURLConnection
@@ -115,7 +120,14 @@ fun BlurredCoverBackdrop(
 ) {
     val localImage = rememberLocalImage(imagePath)
     val cover = rememberRemoteImage(coverUrl)
-    val image = localImage ?: cover
+    val source = localImage ?: cover
+    var image by remember(source, blurRadius) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(source, blurRadius) {
+        if (source != null) image = withContext(Dispatchers.Default) {
+            prepareBackdrop(source, blurRadius)
+        }
+    }
+    val backdrop = image
 
     Box(
         modifier = modifier
@@ -126,17 +138,16 @@ fun BlurredCoverBackdrop(
                 )
             )
     ) {
-        if (image != null) {
+        if (backdrop != null) {
             Image(
-                bitmap = image,
+                bitmap = backdrop,
                 contentDescription = null,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
                         scaleX = 1.18f
                         scaleY = 1.18f
-                    }
-                    .blur(blurRadius),
+                    },
                 contentScale = ContentScale.Crop,
                 alpha = if (localImage != null) 0.82f else 0.72f,
             )
@@ -154,6 +165,28 @@ fun BlurredCoverBackdrop(
                     )
                 )
         )
+    }
+}
+
+private fun prepareBackdrop(source: ImageBitmap, blurRadius: Dp): ImageBitmap {
+    val scale = 256f / maxOf(source.width, source.height)
+    val width = (source.width * scale).toInt().coerceAtLeast(1)
+    val height = (source.height * scale).toInt().coerceAtLeast(1)
+    val sigma = blurRadius.value * maxOf(width, height) / 1280f
+    return SkiaSurface.makeRasterN32Premul(width, height).use { surface ->
+        SkiaImage.makeFromBitmap(source.asSkiaBitmap()).use { original ->
+            surface.canvas.drawImageRect(original, Rect.makeWH(width.toFloat(), height.toFloat()))
+        }
+        surface.makeImageSnapshot().use { scaled ->
+            ImageFilter.makeBlur(sigma, sigma, FilterTileMode.CLAMP).use { filter ->
+                Paint().use { paint ->
+                    paint.imageFilter = filter
+                    surface.canvas.clear(0)
+                    surface.canvas.drawImage(scaled, 0f, 0f, paint)
+                }
+            }
+        }
+        surface.makeImageSnapshot().use { it.toComposeImageBitmap() }
     }
 }
 
