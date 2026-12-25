@@ -129,6 +129,20 @@ static NSString *ZVResponseID(NSHTTPURLResponse *response, NSData *data) {
         [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     }
 
+#if ZV_NETWORK_DIAGNOSTICS
+    NSArray *cookies = [[NSHTTPCookieStorage sharedHTTPCookieStorage] cookiesForURL:[request URL]];
+    NSCharacterSet *invalidCookieName = [[NSCharacterSet characterSetWithCharactersInString:
+        @"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-"] invertedSet];
+    NSMutableOrderedSet *cookieNames = [NSMutableOrderedSet orderedSet];
+    for (NSHTTPCookie *cookie in cookies) {
+        NSString *name = [cookie name];
+        if ([name length] > 0 && [name length] <= 40 &&
+            [name rangeOfCharacterFromSet:invalidCookieName].location == NSNotFound) {
+            [cookieNames addObject:name];
+        }
+    }
+    NSString *cookieSummary = [[cookieNames array] componentsJoinedByString:@", "];
+#endif
     NSURLResponse *response = nil;
     NSData *data = [NSURLConnection sendSynchronousRequest:request returningResponse:&response error:error];
 #if ZV_NETWORK_DIAGNOSTICS
@@ -136,8 +150,9 @@ static NSString *ZVResponseID(NSHTTPURLResponse *response, NSData *data) {
     if ([response isKindOfClass:[NSHTTPURLResponse class]]) {
         NSHTTPURLResponse *http = (NSHTTPURLResponse *)response;
         responseID = ZVResponseID(http, data);
-        NSLog(@"[SenkoNetwork] %@ => host=%@ HTTP=%ld response_id=%@", address,
-              [[http URL] host], (long)[http statusCode], responseID ?: @"-");
+        NSLog(@"[SenkoNetwork] %@ => host=%@ HTTP=%ld response_id=%@ stored_cookies=%lu eligible_names=%@ mime=%@",
+              address, [[http URL] host], (long)[http statusCode], responseID ?: @"-",
+              (unsigned long)[cookies count], cookieSummary.length ? cookieSummary : @"-", [http MIMEType] ?: @"-");
     } else if (*error) {
         NSLog(@"[SenkoNetwork] %@ => %@ %ld", address, (*error).domain, (long)(*error).code);
     }
@@ -156,6 +171,9 @@ static NSString *ZVResponseID(NSHTTPURLResponse *response, NSData *data) {
         if (responseID) {
             message = [message stringByAppendingFormat:@"\nКод отчёта %@", responseID];
         }
+        message = [message stringByAppendingFormat:@"\nCookies для URL: %lu · %@\n%@",
+                   (unsigned long)[cookies count], [response MIMEType] ?: @"-",
+                   cookieSummary.length ? cookieSummary : @"—"];
 #else
         NSString *message = status == 418 ? @"Звук отклонил запрос клиента (HTTP 418)." :
             [NSString stringWithFormat:@"Звук вернул HTTP %ld.", (long)status];
@@ -163,7 +181,50 @@ static NSString *ZVResponseID(NSHTTPURLResponse *response, NSData *data) {
         *error = ZVError(status, message);
         return nil;
     }
+    if ([[[response MIMEType] lowercaseString] isEqualToString:@"text/html"]) {
+        NSString *phase = graphQL ? @"Запрос к каталогу" : @"Гостевая сессия";
+        *error = ZVError(3, [NSString stringWithFormat:@"%@ · HTTP %ld · вместо ответа API пришла HTML-страница.",
+                            phase, (long)status]);
+        return nil;
+    }
     return data;
+}
+
+- (BOOL)refreshSession:(NSError **)error {
+    _sessionReady = NO;
+    if (![self post:[NSData data] to:ZVRefresh graphQL:NO error:error]) return NO;
+    _sessionReady = YES;
+    return YES;
+}
+
+- (NSDictionary *)decodeGraphQLResponse:(NSData *)data error:(NSError **)error {
+    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
+    if (!json) return nil;
+    NSDictionary *response = ZVObject(json);
+    id errors = [response objectForKey:@"errors"];
+    NSArray *rows = ZVArray(errors);
+    if (errors && errors != [NSNull null] && !rows) {
+        *error = ZVError(6, @"Некорректный список ошибок GraphQL.");
+        return nil;
+    }
+    if (rows.count) {
+        NSMutableArray *messages = [NSMutableArray arrayWithCapacity:rows.count];
+        for (id row in rows) {
+            NSDictionary *entry = ZVObject(row);
+            if (!entry) {
+                *error = ZVError(6, @"Некорректный список ошибок GraphQL.");
+                return nil;
+            }
+            id message = [entry objectForKey:@"message"];
+            [messages addObject:[message isKindOfClass:[NSString class]] && [message length]
+                ? message : @"Ошибка GraphQL."];
+        }
+        *error = ZVError(6, [messages componentsJoinedByString:@"\n"]);
+        return nil;
+    }
+    NSDictionary *result = ZVObject([response objectForKey:@"data"]);
+    if (!result) *error = ZVError(3, @"Звук вернул неожиданный ответ.");
+    return result;
 }
 
 - (NSDictionary *)execute:(NSString *)name variables:(NSDictionary *)variables error:(NSError **)error {
@@ -180,35 +241,15 @@ static NSString *ZVResponseID(NSHTTPURLResponse *response, NSData *data) {
     NSData *body = [NSJSONSerialization dataWithJSONObject:payload options:0 error:error];
     if (!body) return nil;
 
-    NSData *data = nil;
     for (NSUInteger attempt = 0; attempt < 2; attempt++) {
-        if (!_sessionReady) {
-            if (![self post:[NSData data] to:ZVRefresh graphQL:NO error:error]) return nil;
-            _sessionReady = YES;
-        }
-        data = [self post:body to:ZVGraphQL graphQL:YES error:error];
-        if (data) break;
+        if (!_sessionReady && ![self refreshSession:error]) return nil;
+        NSData *data = [self post:body to:ZVGraphQL graphQL:YES error:error];
+        if (data) return [self decodeGraphQLResponse:data error:error];
         if (![(*error).domain isEqualToString:ZVErrorDomain] || (*error).code != 401) return nil;
         _sessionReady = NO;
         if (attempt == 0) *error = nil;
     }
-    if (!data) return nil;
-    id json = [NSJSONSerialization JSONObjectWithData:data options:0 error:error];
-    if (!json) return nil;
-    NSDictionary *response = ZVObject(json);
-    id errors = [response objectForKey:@"errors"];
-    NSArray *rows = ZVArray(errors);
-    if (rows.count) {
-        id message = [ZVObject([rows objectAtIndex:0]) objectForKey:@"message"];
-        *error = ZVError(6, [message isKindOfClass:[NSString class]] ? message : @"Ошибка GraphQL.");
-        return nil;
-    }
-    NSDictionary *result = ZVObject([response objectForKey:@"data"]);
-    if (!result || (errors && errors != [NSNull null] && !rows)) {
-        *error = ZVError(3, @"Звук вернул неожиданный ответ.");
-        return nil;
-    }
-    return result;
+    return nil;
 }
 
 - (void)executeQuery:(NSString *)name variables:(NSDictionary *)variables completion:(ZVResult)completion {

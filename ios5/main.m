@@ -45,7 +45,11 @@ static void *PlayerStatusContext = &PlayerStatusContext;
     _status = [[UILabel alloc] initWithFrame:CGRectZero];
     _status.font = [UIFont systemFontOfSize:13];
     _status.textColor = [UIColor darkGrayColor];
+#if ZV_NETWORK_DIAGNOSTICS
+    _status.numberOfLines = 4;
+#else
     _status.numberOfLines = 2;
+#endif
     [_status setTextAlignment:UITextAlignmentCenter];
     _status.text = @"Введите название песни или имя артиста";
     [self.view addSubview:_status];
@@ -65,8 +69,9 @@ static void *PlayerStatusContext = &PlayerStatusContext;
     CGFloat width = CGRectGetWidth(bounds);
     CGFloat height = CGRectGetHeight(bounds);
     _searchBar.frame = CGRectMake(0, 0, width, 44);
-    _table.frame = CGRectMake(0, 44, width, MAX(0, height - 88));
-    _status.frame = CGRectMake(8, MAX(44, height - 44), MAX(0, width - 16), 44);
+    CGFloat statusHeight = _status.numberOfLines > 2 ? 72 : 44;
+    _table.frame = CGRectMake(0, 44, width, MAX(0, height - 44 - statusHeight));
+    _status.frame = CGRectMake(8, MAX(44, height - statusHeight), MAX(0, width - 16), statusHeight);
 }
 
 - (void)searchBarSearchButtonClicked:(UISearchBar *)searchBar {
