@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "app.zvuk"
-version = "0.1.2"
+version = "0.1.3"
 
 dependencies {
     implementation(compose.desktop.currentOs)
