@@ -169,18 +169,19 @@ fun App() {
             val add = track.id !in currentIds
             favoriteChanging = true
             favoriteChangeJob = scope.launch {
-                try {
-                    loadMusic { api.setFavorite(track.id, add) }.onSuccess {
-                        favoriteIds = if (add) currentIds + track.id else currentIds - track.id
-                        if (favorites != null) {
-                            favorites = null
-                            loadFavorites()
-                        }
-                    }.onFailure {
-                        snackbar.showSnackbar("Не удалось обновить любимые треки.")
-                    }
+                val result = try {
+                    loadMusic { api.setFavorite(track.id, add) }
                 } finally {
                     favoriteChanging = false
+                }
+                result.onSuccess { updated ->
+                    favoriteIds = updated
+                    if (favorites != null) {
+                        favorites = null
+                        loadFavorites()
+                    }
+                }.onFailure { error ->
+                    snackbar.showSnackbar(error.message ?: "Не удалось обновить любимые треки.")
                 }
             }
         }
@@ -262,8 +263,8 @@ fun App() {
             recent = null
             recent = loadMusic(api::recent)
         }
-        LaunchedEffect(accountSession) {
-            if (accountSession == true) {
+        LaunchedEffect(accountSession, nowPlaying) {
+            if (accountSession == true && favoriteIds == null) {
                 favoriteIds = loadMusic(api::favoriteIds).getOrNull()
             }
         }

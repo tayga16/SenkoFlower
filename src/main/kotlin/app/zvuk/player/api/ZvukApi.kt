@@ -155,19 +155,28 @@ class ZvukApi {
         return FavoritePage(tracks(items), cursor)
     }
 
-    fun favoriteIds(): Set<String> = execute("getCollectionIds", JsonObject())
-        .obj("collection")?.array("tracks").objects().mapNotNull { it.string("id") }.toSet()
+    fun favoriteIds(): Set<String> {
+        val tracks = execute("getCollectionIds", JsonObject()).obj("collection")?.array("tracks")
+            ?: throw ZvukApiError("Звук не вернул список любимых треков")
+        return tracks.objects().mapNotNull { it.string("id") }.toSet()
+    }
 
-    fun setFavorite(id: String, favorite: Boolean) {
+    @Synchronized
+    fun setFavorite(id: String, favorite: Boolean): Set<String> {
+        if (!accountSession) throw ZvukApiError("Войдите в Звук, чтобы изменить любимое")
         val operation = if (favorite) "addItemToCollection" else "removeItemFromCollection"
-        val result = execute(operation, JsonObject().apply {
+        execute(operation, JsonObject().apply {
             addProperty("id", id)
             addProperty("type", "track")
-        }).obj("collection")
-        val confirmed = if (favorite) result?.obj("addItemV1") != null else result?.boolean("removeItem") == true
-        if (!confirmed && (id in favoriteIds()) != favorite) {
-            throw ZvukApiError("Звук не подтвердил изменение коллекции")
+        })
+        val updated = favoriteIds()
+        if ((id in updated) != favorite) {
+            throw ZvukApiError(
+                if (favorite) "После запроса Звук не вернул трек в списке любимых"
+                else "После запроса трек остался в списке любимых",
+            )
         }
+        return updated
     }
 
     fun recent(): List<ListeningItem> =
