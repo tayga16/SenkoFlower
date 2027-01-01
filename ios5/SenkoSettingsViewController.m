@@ -147,14 +147,16 @@ static const CubeFace CubeFaces[] = {
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"Настройки";
-    self.view.backgroundColor = [UIColor colorWithWhite:0.94 alpha:1.0];
+    self.view.backgroundColor = [UIColor groupTableViewBackgroundColor];
     _scroll = [[UIScrollView alloc] initWithFrame:CGRectZero];
     [self.view addSubview:_scroll];
 
     _author = [[UILabel alloc] initWithFrame:CGRectZero];
     _author.text = @"Автор — tayga16";
     _author.font = [UIFont boldSystemFontOfSize:18];
-    _author.textColor = [UIColor darkTextColor];
+    _author.textColor = [UIColor colorWithRed:0.24 green:0.30 blue:0.39 alpha:1];
+    _author.shadowColor = [UIColor whiteColor];
+    _author.shadowOffset = CGSizeMake(0, 1);
     _author.backgroundColor = [UIColor clearColor];
     _author.textAlignment = UITextAlignmentCenter;
     [_scroll addSubview:_author];
@@ -186,31 +188,46 @@ static const CubeFace CubeFaces[] = {
     [super viewDidLayoutSubviews];
     _scroll.frame = self.view.bounds;
     CGFloat width = CGRectGetWidth(_scroll.bounds);
-    CGFloat top = 20;
+    CGFloat height = CGRectGetHeight(_scroll.bounds);
+    CGFloat top = height >= 700 ? 44 : 14;
     _author.frame = CGRectMake(0, top, width, 28);
-    CGFloat cubeSize = MIN(width, 188);
-    _cube.frame = CGRectMake((width - cubeSize) / 2, top + 36, cubeSize, cubeSize);
-    top = CGRectGetMaxY(_cube.frame) + 12;
+    top = CGRectGetMaxY(_author.frame) + 6;
+    CGFloat statusWidth = MAX(0, MIN(360, width - 32));
+    CGFloat statusHeight = 0;
+    CGFloat accountHeight = 0;
+    NSArray *buttons = nil;
     if (_client) {
-        CGFloat statusWidth = MIN(360, width - 32);
         CGSize size = [_accountStatus.text sizeWithFont:_accountStatus.font
                                      constrainedToSize:CGSizeMake(statusWidth, CGFLOAT_MAX)
                                          lineBreakMode:UILineBreakModeWordWrap];
-        _accountStatus.frame = CGRectMake(floor((width - statusWidth) / 2), top, statusWidth, ceil(size.height));
-        top = CGRectGetMaxY(_accountStatus.frame) + 10;
-        CGFloat buttonWidth = MIN(240, statusWidth);
-        NSArray *buttons = @[_tokenButton,
+        statusHeight = ceil(size.height);
+        buttons = @[_tokenButton,
 #if ZV_NETWORK_DIAGNOSTICS
-                             _fileButton,
+                    _fileButton,
 #endif
-                             _checkButton, _signOutButton];
+                    _checkButton, _signOutButton];
+        accountHeight = 10 + statusHeight + 10;
+        for (UIButton *button in buttons) {
+            if (!button.hidden) accountHeight += 50;
+        }
+    }
+
+    // Fit a single-line account status and all four actions on a 320 x 480 screen.
+    // A longer error can scroll without shrinking the buttons or the cube further.
+    CGFloat cubeSize = MIN(MIN(width, width >= 600 ? 236 : 188), MAX(120, height - top - accountHeight - 6));
+    _cube.frame = CGRectMake(floor((width - cubeSize) / 2), top, cubeSize, cubeSize);
+    top = CGRectGetMaxY(_cube.frame);
+    if (_client) {
+        _accountStatus.frame = CGRectMake(floor((width - statusWidth) / 2), top + 10, statusWidth, statusHeight);
+        top = CGRectGetMaxY(_accountStatus.frame) + 10;
+        CGFloat buttonWidth = MIN(268, statusWidth);
         for (UIButton *button in buttons) {
             if (button.hidden) continue;
             button.frame = CGRectMake(floor((width - buttonWidth) / 2), top, buttonWidth, 44);
             top = CGRectGetMaxY(button.frame) + 6;
         }
     }
-    _scroll.contentSize = CGSizeMake(width, top + 20);
+    _scroll.contentSize = CGSizeMake(width, top + 6);
 }
 
 - (void)setAccountBusy:(BOOL)busy message:(NSString *)message {
@@ -308,8 +325,9 @@ static const CubeFace CubeFaces[] = {
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     _animationStart = [[NSProcessInfo processInfo] systemUptime];
-    _timer = [NSTimer scheduledTimerWithTimeInterval:1.0 / 30 target:self
-                                          selector:@selector(rotateCube:) userInfo:nil repeats:YES];
+    _timer = [NSTimer timerWithTimeInterval:1.0 / 30 target:self
+                                  selector:@selector(rotateCube:) userInfo:nil repeats:YES];
+    [[NSRunLoop mainRunLoop] addTimer:_timer forMode:NSRunLoopCommonModes];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
